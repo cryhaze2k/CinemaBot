@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавить жанр</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+</head>
+<body>
+    <main class="container">
+        <h1>Добавление нового жанра</h1>
+        <form action="/genres/add" method="post">
+            <label for="name">
+                Название жанра
+                <input type="text" id="name" name="name" required>
+            </label>
+            <button type="submit">Добавить</button>
+        </form>
+        <a href="/genres" role="button" class="secondary">Отмена</a>
+    </main>
+</body>
+</html>

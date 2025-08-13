@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Редактирование фильма</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+</head>
+<body>
+    <main class="container">
+        <h1>Редактирование фильма: {{ movie.title }}</h1>
+        
+        <form method="post">
+            <label for="title">
+                Название
+                <input type="text" id="title" name="title" value="{{ movie.title }}" required>
+            </label>
+            
+            <label for="description">
+                Описание
+                <textarea id="description" name="description" rows="5">{{ movie.description }}</textarea>
+            </label>
+            
+            <button type="submit">Сохранить изменения</button>
+        </form>
+        <a href="/" role="button" class="secondary">Отмена</a>
+    </main>
+</body>
+</html>

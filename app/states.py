@@ -10,6 +10,7 @@ class MovieManagement(StatesGroup):
     add_waiting_for_video = State()
     find_waiting_for_id = State()
     edit_waiting_for_id = State()
+    choosing_genres = State()
     edit_chosen_movie = State()
     edit_waiting_for_new_title = State()
     edit_waiting_for_new_description = State()
@@ -41,4 +42,16 @@ class SettingsManagement(StatesGroup):
 class ChannelManagement(StatesGroup):
     add_waiting_for_id = State()
     add_waiting_for_url = State()
+    delete_waiting_for_id = State()
+
+class SeriesManagement(StatesGroup):
+    add_waiting_for_id = State()          # Новое состояние для ввода ID
+    add_waiting_for_title = State()
+    add_waiting_for_description = State()
+    choosing_genres = State()             # Новое состояние для выбора жанров
+    add_waiting_for_season_number = State()
+    add_waiting_for_episode = State()
+
+class GenreManagement(StatesGroup):
+    add_waiting_for_name = State()
     delete_waiting_for_id = State()

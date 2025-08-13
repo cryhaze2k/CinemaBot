@@ -9,8 +9,14 @@ async def add_user(pool: asyncpg.Pool, user_id: int, username: str, name: str):
 async def get_user(pool: asyncpg.Pool, user_id: int) -> Optional[asyncpg.Record]:
     return await pool.fetchrow("SELECT * FROM users WHERE id = $1", user_id)
 
-async def get_all_users(pool: asyncpg.Pool) -> List[asyncpg.Record]:
-    return await pool.fetch("SELECT id FROM users")
+async def get_all_users(pool: asyncpg.Pool) -> list:
+    """
+    Возвращает список всех пользователей со всеми необходимыми для админки полями.
+    """
+    # Эта версия запрашивает все необходимые поля: is_blocked и is_vip
+    return await pool.fetch(
+        "SELECT id, username, name, is_blocked, is_vip FROM users ORDER BY registration_date DESC"
+    )
 
 async def update_user_requests(pool: asyncpg.Pool, user_id: int):
     await pool.execute("UPDATE users SET requests_count = requests_count + 1 WHERE id = $1", user_id)
@@ -102,3 +108,104 @@ async def get_stats(pool: asyncpg.Pool) -> dict:
     total_movies = await pool.fetchval("SELECT COUNT(*) FROM movies")
     total_requests = await pool.fetchval("SELECT SUM(requests_count) FROM users")
     return {"total_users": total_users or 0, "blocked_users": blocked_users or 0, "vip_users": vip_users or 0, "total_movies": total_movies or 0, "total_requests": total_requests or 0}
+
+# --- Жанры ---
+async def add_genre(pool: asyncpg.Pool, name: str):
+    await pool.execute("INSERT INTO genres (name) VALUES ($1) ON CONFLICT (name) DO NOTHING", name)
+
+async def get_all_genres(pool: asyncpg.Pool) -> List[asyncpg.Record]:
+    return await pool.fetch("SELECT * FROM genres ORDER BY name")
+
+async def delete_genre(pool: asyncpg.Pool, genre_id: int):
+    await pool.execute("DELETE FROM genres WHERE id = $1", genre_id)
+
+# --- Сериалы ---
+async def add_series(pool: asyncpg.Pool, series_id: str, title: str, description: str) -> str:
+    # Теперь мы вставляем series_id, а не получаем его
+    sql = "INSERT INTO series (id, title, description) VALUES ($1, $2, $3) RETURNING id"
+    return await pool.fetchval(sql, series_id, title, description)
+
+async def link_series_to_genres(pool: asyncpg.Pool, series_id: str, genre_ids: list):
+    # Сначала удаляем старые связи на случай редактирования
+    await pool.execute("DELETE FROM series_genres WHERE series_id = $1", series_id)
+    # Вставляем новые
+    if genre_ids:
+        await pool.executemany("INSERT INTO series_genres (series_id, genre_id) VALUES ($1, $2)", [(series_id, genre_id) for genre_id in genre_ids])
+
+    # Добавьте эту функцию для проверки уникальности ID
+async def is_content_id_exists(pool: asyncpg.Pool, content_id: str) -> bool:
+    movie_exists = await pool.fetchval("SELECT EXISTS(SELECT 1 FROM movies WHERE id = $1)", content_id)
+    series_exists = await pool.fetchval("SELECT EXISTS(SELECT 1 FROM series WHERE id = $1)", content_id)
+    return movie_exists or series_exists
+
+async def add_season(pool: asyncpg.Pool, series_id: int, season_number: int) -> int:
+    return await pool.fetchval("INSERT INTO seasons (series_id, season_number) VALUES ($1, $2) ON CONFLICT (series_id, season_number) DO UPDATE SET series_id = EXCLUDED.series_id RETURNING id", series_id, season_number)
+
+async def add_episode(pool: asyncpg.Pool, season_id: int, episode_number: int, channel_id: int, message_id: int):
+    sql = "INSERT INTO episodes (season_id, episode_number, source_channel_id, source_message_id) VALUES ($1, $2, $3, $4) ON CONFLICT (season_id, episode_number) DO UPDATE SET source_channel_id = EXCLUDED.source_channel_id, source_message_id = EXCLUDED.source_message_id"
+    await pool.execute(sql, season_id, episode_number, channel_id, message_id)
+
+async def get_seasons_by_series_id(pool: asyncpg.Pool, series_id: int) -> List[asyncpg.Record]:
+    return await pool.fetch("SELECT * FROM seasons WHERE series_id = $1 ORDER BY season_number", series_id)
+
+async def get_episodes_by_season_id(pool: asyncpg.Pool, season_id: int) -> List[asyncpg.Record]:
+    return await pool.fetch("SELECT * FROM episodes WHERE season_id = $1 ORDER BY episode_number", season_id)
+
+async def get_series_by_id(pool: asyncpg.Pool, series_id: int) -> Optional[asyncpg.Record]:
+    return await pool.fetchrow("SELECT * FROM series WHERE id = $1", series_id)
+
+async def get_episode_by_id(pool: asyncpg.Pool, episode_id: int) -> Optional[asyncpg.Record]:
+    return await pool.fetchrow("SELECT * FROM episodes WHERE id = $1", episode_id)
+
+async def get_genre_by_id(pool: asyncpg.Pool, genre_id: int) -> Optional[asyncpg.Record]:
+    return await pool.fetchrow("SELECT * FROM genres WHERE id = $1", genre_id)
+
+async def get_all_genres_with_count(pool: asyncpg.Pool) -> List[asyncpg.Record]:
+    # Запрос для подсчета, сколько фильмов и сериалов в каждом жанре
+    query = """
+    SELECT g.id, g.name, 
+           (SELECT COUNT(*) FROM movie_genres mg WHERE mg.genre_id = g.id) + 
+           (SELECT COUNT(*) FROM series_genres sg WHERE sg.genre_id = g.id) as content_count
+    FROM genres g
+    ORDER BY g.name;
+    """
+    return await pool.fetch(query)
+
+async def link_movie_to_genres(pool: asyncpg.Pool, movie_id: str, genre_ids: list):
+    # Сначала удаляем старые связи на случай редактирования
+    await pool.execute("DELETE FROM movie_genres WHERE movie_id = $1", movie_id)
+    # Вставляем новые
+    if genre_ids:
+        await pool.executemany("INSERT INTO movie_genres (movie_id, genre_id) VALUES ($1, $2)", [(movie_id, genre_id) for genre_id in genre_ids])
+
+async def get_content_by_id(pool: asyncpg.Pool, content_id: str) -> Optional[dict]:
+    """
+    Ищет контент по ID сначала в фильмах, потом в сериалах.
+    Возвращает словарь с типом контента и данными, либо None.
+    """
+    movie_record = await pool.fetchrow("SELECT * FROM movies WHERE id = $1", content_id)
+    if movie_record:
+        return {'type': 'movie', 'data': movie_record}
+    
+    series_record = await pool.fetchrow("SELECT * FROM series WHERE id = $1", content_id)
+    if series_record:
+        return {'type': 'series', 'data': series_record}
+        
+    return None
+
+async def get_all_series(pool: asyncpg.Pool) -> list:
+    """
+    Возвращает список всех сериалов из базы данных (только ID и название).
+    """
+    # Этот запрос выбирает только нужные поля для отображения в списке
+    return await pool.fetch("SELECT id, title FROM series ORDER BY title")
+
+async def get_season_by_id(pool: asyncpg.Pool, season_id: int) -> Optional[asyncpg.Record]:
+    # Этот запрос получает данные о сезоне и о его родительском сериале
+    query = """
+    SELECT s.*, sr.title as series_title
+    FROM seasons s
+    JOIN series sr ON s.series_id = sr.id
+    WHERE s.id = $1
+    """
+    return await pool.fetchrow(query, season_id)

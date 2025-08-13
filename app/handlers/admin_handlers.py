@@ -5,12 +5,14 @@ from aiogram import Router, F, Bot
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+from matplotlib import text
 
 from app import keyboards, database as db
 from app.config import ADMIN_IDS
 from app.states import (
     MovieManagement, AdManagement, Mailing,
-    UserManagement, SettingsManagement, ChannelManagement
+    UserManagement, SettingsManagement, ChannelManagement, SeriesManagement, GenreManagement
 )
 
 router = Router()
@@ -40,30 +42,72 @@ async def cq_admin_content(callback: CallbackQuery, state: FSMContext):
 @router.callback_query(F.data == "add_movie")
 async def cq_add_movie_start(callback: CallbackQuery, state: FSMContext):
     await state.set_state(MovieManagement.add_waiting_for_id)
-    await callback.message.edit_text("Шаг 1/4: Введите **уникальный код** фильма:")
+    await callback.message.edit_text("Шаг 1/5: Введите **уникальный код** фильма:")
 
 @router.message(MovieManagement.add_waiting_for_id)
 async def add_movie_id(message: Message, state: FSMContext):
     await state.update_data(movie_id=message.text)
     await state.set_state(MovieManagement.add_waiting_for_title)
-    await message.answer("Шаг 2/4: Введите **название** фильма:")
+    await message.answer("Шаг 2/5: Введите **название** фильма:")
 
 @router.message(MovieManagement.add_waiting_for_title)
 async def add_movie_title(message: Message, state: FSMContext):
     await state.update_data(title=message.text)
     await state.set_state(MovieManagement.add_waiting_for_description)
-    await message.answer("Шаг 3/4: Введите **описание** фильма:")
+    await message.answer("Шаг 3/5: Введите **описание** фильма:")
 
 @router.message(MovieManagement.add_waiting_for_description)
-async def add_movie_description(message: Message, state: FSMContext):
+async def add_movie_description(message: Message, state: FSMContext, pool):
     await state.update_data(description=message.text)
+    await state.set_state(MovieManagement.choosing_genres)
+    
+    genres = await db.get_all_genres(pool)
+    if not genres:
+        await message.answer("В базе нет жанров, пропускаем шаг. Теперь **перешлите сюда пост с фильмом**.")
+        await state.set_state(MovieManagement.add_waiting_for_video)
+        return
+
+    await state.update_data(selected_genres=[])
+    await message.answer(
+        "Шаг 4/5: Выберите **жанры** для фильма.",
+        reply_markup=keyboards.genre_selection_kb(genres, [])
+    )
+
+@router.callback_query(F.data.startswith("select_genre_"), MovieManagement.choosing_genres)
+async def cq_select_movie_genre(callback: CallbackQuery, state: FSMContext, pool):
+    genre_id = int(callback.data.split("_")[-1])
+    data = await state.get_data()
+    selected_genres = data.get('selected_genres', [])
+
+    if genre_id in selected_genres:
+        selected_genres.remove(genre_id)
+    else:
+        selected_genres.append(genre_id)
+    
+    await state.update_data(selected_genres=selected_genres)
+    all_genres = await db.get_all_genres(pool)
+    await callback.message.edit_reply_markup(reply_markup=keyboards.genre_selection_kb(all_genres, selected_genres))
+
+@router.callback_query(F.data == "done_selecting_genres", MovieManagement.choosing_genres)
+async def cq_done_selecting_movie_genres(callback: CallbackQuery, state: FSMContext):
     await state.set_state(MovieManagement.add_waiting_for_video)
-    await message.answer("Шаг 4/4: Отлично! Теперь **перешлите сюда пост с фильмом**.")
+    await callback.message.edit_text("Шаг 5/5: Отлично! Теперь **перешлите сюда пост с фильмом**.")
 
 @router.message(MovieManagement.add_waiting_for_video, F.forward_from_chat)
 async def add_movie_video(message: Message, state: FSMContext, pool):
     data = await state.get_data()
-    await db.add_movie(pool, data['movie_id'], data['title'], data['description'], message.forward_from_chat.id, message.forward_from_message_id)
+    
+    # 1. Добавляем фильм
+    await db.add_movie(
+        pool, data['movie_id'], data['title'], data['description'], 
+        message.forward_from_chat.id, message.forward_from_message_id
+    )
+    
+    # 2. Привязываем выбранные жанры
+    genre_ids = data.get('selected_genres', [])
+    if genre_ids:
+        await db.link_movie_to_genres(pool, data['movie_id'], genre_ids)
+
     await state.clear()
     await message.answer(f"✅ Фильм «<b>{data['title']}</b>» успешно добавлен!", reply_markup=keyboards.get_admin_dashboard())
 
@@ -466,3 +510,211 @@ async def process_new_ad_freq(message: Message, state: FSMContext, pool):
     await db.update_setting(pool, 'ad_frequency', message.text)
     await state.clear()
     await message.answer("Частота рекламы успешно изменена!", reply_markup=keyboards.get_admin_dashboard())
+
+# --- УПРАВЛЕНИЕ СЕРИАЛАМИ (ИСПРАВЛЕННАЯ ВЕРСИЯ) ---
+
+@router.callback_query(F.data == "add_series")
+async def cq_add_series_start(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(SeriesManagement.add_waiting_for_id)
+    await callback.message.edit_text("Шаг 1/5: Введите **уникальный код** сериала (например, `bridgerton`):")
+
+@router.message(SeriesManagement.add_waiting_for_id)
+async def add_series_id(message: Message, state: FSMContext, pool):
+    series_id = message.text.strip()
+    # Проверяем, не занят ли ID фильмом или другим сериалом
+    if await db.is_content_id_exists(pool, series_id):
+        await message.answer(f"❌ Код `{series_id}` уже используется. Введите другой.")
+        return
+
+    await state.update_data(series_id=series_id)
+    await state.set_state(SeriesManagement.add_waiting_for_title)
+    await message.answer("Шаг 2/5: Введите **название** сериала:")
+
+@router.message(SeriesManagement.add_waiting_for_title)
+async def add_series_title(message: Message, state: FSMContext):
+    await state.update_data(series_title=message.text)
+    await state.set_state(SeriesManagement.add_waiting_for_description)
+    await message.answer("Шаг 3/5: Введите **описание** для сериала:")
+
+@router.message(SeriesManagement.add_waiting_for_description)
+async def add_series_description(message: Message, state: FSMContext, pool):
+    await state.update_data(series_description=message.text)
+    await state.set_state(SeriesManagement.choosing_genres)
+    
+    genres = await db.get_all_genres(pool)
+    if not genres:
+        # Если жанров нет, пропускаем этот шаг
+        await message.answer("В базе нет ни одного жанра. Пропускаем этот шаг.")
+        # Имитируем нажатие кнопки "Готово" без жанров
+        await process_done_selecting_genres(message, state, pool)
+        return
+
+    await state.update_data(selected_genres=[])
+    await message.answer(
+        "Шаг 4/5: Выберите **жанры** для сериала. Вы можете выбрать несколько.",
+        reply_markup=keyboards.genre_selection_kb(genres, [])
+    )
+
+@router.callback_query(F.data.startswith("select_genre_"), SeriesManagement.choosing_genres)
+async def cq_select_series_genre(callback: CallbackQuery, state: FSMContext, pool):
+    genre_id = int(callback.data.split("_")[-1])
+    data = await state.get_data()
+    selected_genres = data.get('selected_genres', [])
+
+    if genre_id in selected_genres:
+        selected_genres.remove(genre_id)
+    else:
+        selected_genres.append(genre_id)
+    
+    await state.update_data(selected_genres=selected_genres)
+    all_genres = await db.get_all_genres(pool)
+    await callback.message.edit_reply_markup(reply_markup=keyboards.genre_selection_kb(all_genres, selected_genres))
+
+# Этот обработчик может быть вызван как сообщением (если нет жанров), так и колбэком
+async def process_done_selecting_genres(message_or_callback: Message | CallbackQuery, state: FSMContext, pool):
+    data = await state.get_data()
+    
+    # Создаем сериал в БД
+    series_id = await db.add_series(pool, data['series_id'], data['series_title'], data['series_description'])
+    
+    # Привязываем жанры
+    genre_ids = data.get('selected_genres', [])
+    if genre_ids:
+        await db.link_series_to_genres(pool, series_id, genre_ids)
+
+    await state.set_state(SeriesManagement.add_waiting_for_season_number)
+    
+    text_to_send = (
+        f"✅ Сериал «<b>{data['series_title']}</b>» (код: `{series_id}`) успешно создан.\n\n"
+        "Шаг 5/5: Теперь введите **номер первого сезона** (например, 1)."
+    )
+
+    if isinstance(message_or_callback, CallbackQuery):
+        await message_or_callback.message.edit_text(text_to_send)
+    else:
+        await message_or_callback.answer(text_to_send)
+
+@router.callback_query(F.data == "done_selecting_genres", SeriesManagement.choosing_genres)
+async def cq_done_selecting_genres(callback: CallbackQuery, state: FSMContext, pool):
+    await process_done_selecting_genres(callback, state, pool)
+
+# =================================================================
+# === УПРАВЛЕНИЕ ЖАНРАМИ ==========================================
+# =================================================================
+
+@router.callback_query(F.data == "admin_genres")
+async def cq_admin_genres(callback: CallbackQuery, pool):
+    # Просто вызываем вспомогательную функцию
+    await callback.message.delete() # Удаляем старое сообщение
+    await show_genre_list(callback.message, pool)
+    
+    await callback.message.edit_text(text, reply_markup=keyboards.genre_management_kb())
+
+# --- Добавление жанра ---
+@router.callback_query(F.data == "add_genre")
+async def cq_add_genre_start(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(GenreManagement.add_waiting_for_name)
+    await callback.message.edit_text("Введите название нового жанра:")
+
+@router.message(GenreManagement.add_waiting_for_name)
+async def process_add_genre_name(message: Message, state: FSMContext, pool):
+    genre_name = message.text.strip()
+    await db.add_genre(pool, genre_name)
+    await state.clear()
+    await message.answer(f"✅ Жанр «{genre_name}» успешно добавлен.")
+    
+    # Просто вызываем нашу новую функцию, чтобы показать обновленный список
+    await show_genre_list(message, pool)
+
+
+# --- Удаление жанра ---
+@router.callback_query(F.data == "delete_genre")
+async def cq_delete_genre_start(callback: CallbackQuery, state: FSMContext):
+    await state.set_state(GenreManagement.delete_waiting_for_id)
+    await callback.message.edit_text("Введите ID жанра, который хотите удалить:")
+
+@router.message(GenreManagement.delete_waiting_for_id, F.text.isdigit())
+async def process_delete_genre_id(message: Message, state: FSMContext, pool):
+    genre_id = int(message.text)
+    genre = await db.get_genre_by_id(pool, genre_id)
+    if not genre:
+        await message.answer("❌ Жанр с таким ID не найден. Попробуйте снова.")
+        return
+
+    await db.delete_genre(pool, genre_id)
+    await state.clear()
+    await message.answer(f"✅ Жанр «{genre['name']}» успешно удален.")
+    
+    # И здесь тоже просто вызываем нашу новую функцию
+    await show_genre_list(message, pool)
+
+async def show_genre_list(message: Message, pool):
+    """Получает жанры и отправляет сообщение со списком и клавиатурой управления."""
+    genres = await db.get_all_genres_with_count(pool)
+    if not genres:
+        text = "В базе пока нет ни одного жанра."
+    else:
+        text = "📋 **Список жанров:**\n\n"
+        text += "\n".join([f"• {g['name']} (ID: `{g['id']}`) - ед. контента: {g['content_count']}" for g in genres])
+    
+    await message.answer(text, reply_markup=keyboards.genre_management_kb())
+
+@router.message(SeriesManagement.add_waiting_for_season_number, F.text.isdigit())
+async def add_season_number(message: Message, state: FSMContext, pool):
+    """
+    Этот обработчик ловит номер сезона, который ввел админ.
+    """
+    season_number = int(message.text)
+    data = await state.get_data()
+    series_id = data['series_id']
+    
+    # Создаем сезон в базе данных
+    season_id = await db.add_season(pool, series_id, season_number)
+    # Сохраняем ID сезона и сбрасываем счетчик серий на 1
+    await state.update_data(season_id=season_id, episode_number=1) 
+    
+    # Меняем состояние и просим прислать первую серию
+    await state.set_state(SeriesManagement.add_waiting_for_episode)
+    await message.answer(
+        f"✅ Сезон {season_number} добавлен.\n\n"
+        "Теперь **перешлите сюда сообщение с 1-й серией** этого сезона."
+    )
+
+@router.message(SeriesManagement.add_waiting_for_episode, F.forward_from_chat)
+async def add_episode_video(message: Message, state: FSMContext, pool):
+    """
+    Этот обработчик ловит пересланное сообщение с серией.
+    """
+    data = await state.get_data()
+    season_id = data['season_id']
+    episode_num = data.get('episode_number', 1)
+    
+    # Добавляем серию в базу данных
+    await db.add_episode(
+        pool=pool,
+        season_id=season_id,
+        episode_number=episode_num,
+        channel_id=message.forward_from_chat.id,
+        message_id=message.forward_from_message_id
+    )
+    
+    # Готовимся к следующей серии, увеличивая счетчик
+    await state.update_data(episode_number=episode_num + 1)
+    
+    await message.answer(
+        f"✅ Серия {episode_num} добавлена.\n\n"
+        f"➡️ **Чтобы добавить следующую серию ({episode_num + 1}), просто перешлите ее сюда.**\n\n"
+        "Или используйте кнопки, чтобы добавить другой сезон или завершить.",
+        reply_markup=keyboards.InlineKeyboardBuilder()
+            .button(text="➕ Добавить другой сезон", callback_data="add_another_season")
+            .button(text="✅ Завершить", callback_data="admin_dashboard")
+            .adjust(1).as_markup()
+    )
+
+@router.callback_query(F.data == "add_another_season", SeriesManagement.add_waiting_for_episode)
+async def cq_add_another_season(callback: CallbackQuery, state: FSMContext):
+    """
+    Этот обработчик срабатывает на кнопку "Добавить другой сезон".
+    """
+    await state.set_state(SeriesManagement.add_waiting_for_season_number)
+    await callback.message.edit_text("Введите **номер следующего сезона**:")

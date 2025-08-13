@@ -3,7 +3,7 @@ from aiogram.types import Message
 from aiogram.filters import CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 import asyncpg
-
+from . import movie_handlers
 from app import keyboards, database as db
 from app.states import UserStates
 from .movie_handlers import check_subscription_and_send
@@ -30,8 +30,21 @@ async def contact_us(message: Message):
 async def random_movie(message: Message, bot: Bot, pool: asyncpg.Pool, state: FSMContext):
     await state.clear()
     await message.answer("Ищу случайный фильм для вас...")
+    
+    # 1. Получаем ID случайного фильма
     random_id = await db.get_random_movie_id(pool)
     if not random_id:
         await message.answer("В базе пока нет фильмов, чтобы я мог предложить случайный.")
         return
-    await check_subscription_and_send(message, bot, pool, message.from_user.id, random_id)
+        
+    # 2. Получаем ПОЛНЫЕ данные об этом фильме
+    movie_data = await db.get_movie_by_id(pool, random_id)
+    if not movie_data:
+        await message.answer("Не удалось найти данные для случайного фильма.")
+        return
+        
+    # 3. Формируем словарь content_info, как того требует новая версия функции
+    content_info = {'type': 'movie', 'data': movie_data}
+    
+    # 4. Вызываем check_subscription_and_send с правильным количеством аргументов (4)
+    await movie_handlers.check_subscription_and_send(message, bot, pool, content_info)

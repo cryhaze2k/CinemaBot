@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Управление сериями</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/icons@latest/icons-iconfont/tabler-icons.min.js"></script>
+    <style> [role="button"] > .ti { vertical-align: text-bottom; margin-right: 0.25em; } </style>
+</head>
+<body>
+    <main class="container">
+        <nav>
+    <ul>
+        <li><strong><i class="ti ti-device-tv"></i> Админ-панель бота</strong></li>
+    </ul>
+    <ul>
+        <li><a href="/" class="secondary active"><i class="ti ti-movie"></i> Фильмы</a></li>
+        <li><a href="/series" class="secondary"><i class="ti ti-device-laptop"></i> Сериалы</a></li>
+        <li><a href="/genres" class="secondary"><i class="ti ti-category-2"></i> Жанры</a></li>
+        
+        <li><a href="/ads" class="secondary"><i class="ti ti-ad-2"></i> Реклама</a></li>
+        <li><a href="/users" class="secondary"><i class="ti ti-users"></i> Пользователи</a></li>
+    </ul>
+</nav>
+
+        <hgroup>
+            <h1><i class="ti ti-video"></i> Управление сериями</h1>
+            <h2>Сериал: «{{ season.series_title }}» / Сезон {{ season.season_number }}</h2>
+        </hgroup>
+
+        <article>
+            <header><strong>Добавить новую серию</strong></header>
+            <form action="/seasons/{{ season.id }}/episodes/add" method="post">
+                <label for="episode_number">
+                    Номер серии
+                    <input type="number" id="episode_number" name="episode_number" required>
+                </label>
+                <p>Перешлите пост с серией боту @userinfobot для получения ID.</p>
+                <div class="grid">
+                     <label for="source_channel_id">
+                        ID Канала-источника
+                        <input type="number" id="source_channel_id" name="source_channel_id" placeholder="-100..." required>
+                    </label>
+                    <label for="source_message_id">
+                        ID Сообщения
+                        <input type="number" id="source_message_id" name="source_message_id" placeholder="Например, 42" required>
+                    </label>
+                </div>
+                <button type="submit"><i class="ti ti-plus"></i>Добавить серию</button>
+            </form>
+        </article>
+
+        <table>
+            <thead><tr><th>Номер серии</th></tr></thead>
+            <tbody>
+                {% for episode in episodes_list %}
+                <tr><td><strong>Серия {{ episode.episode_number }}</strong></td></tr>
+                {% else %}
+                <tr><td>В этом сезоне пока нет серий.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </main>
+</body>
+</html>

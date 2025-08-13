@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Управление пользователями</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/icons@latest/icons-iconfont/tabler-icons.min.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <main class="container">
+        <nav>
+            <ul>
+                <li><strong><i class="ti ti-device-tv"></i> Админ-панель Бота</strong></li>
+            </ul>
+            <ul>
+                <li><a href="/" role="button"><i class="ti ti-movie"></i> Фильмы</a></li>
+                <li><a href="/series" role="button"><i class="ti ti-device-laptop"></i> Сериалы</a></li>
+                <li><a href="/genres" role="button"><i class="ti ti-category-2"></i> Жанры</a></li>
+                <li><a href="/ads" role="button"><i class="ti ti-ad-2"></i> Реклама</a></li>
+                <li><a href="/users" role="button" class="active"><i class="ti ti-users"></i> Пользователи</a></li>
+            </ul>
+        </nav>
+
+        <hgroup>
+            <h1><i class="ti ti-users"></i> Управление пользователями</h1>
+            <h2>Поиск, блокировка и управление VIP-статусом.</h2>
+        </hgroup>
+
+        <form method="get">
+            <div class="grid">
+                <input type="search" id="user_id" name="user_id" placeholder="Найти пользователя по ID...">
+                <button type="submit">Найти</button>
+            </div>
+        </form>
+
+        <figure>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Username</th>
+                        <th scope="col">Имя</th>
+                        <th scope="col">Статус</th>
+                        <th scope="col">VIP</th>
+                        <th scope="col">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users_list %}
+                    <tr>
+                        <td><code>{{ user.id }}</code></td>
+                        <td>@{{ user.username or 'N/A' }}</td>
+                        <td>{{ user.name }}</td>
+                        <td>
+                            {% if user.is_blocked %}
+                                <span style="color: var(--pico-color-red);">Заблокирован</span>
+                            {% else %}
+                                <span style="color: var(--pico-color-green);">Активен</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ 'Да' if user.is_vip else 'Нет' }}</td>
+                        <td>
+                            <div class="grid">
+                                <a href="/users/toggle_block/{{ user.id }}" role="button" class="contrast">
+                                    {{ 'Разблок.' if user.is_blocked else 'Блок.' }}
+                                </a>
+                                <a href="/users/toggle_vip/{{ user.id }}" role="button" class="secondary">
+                                    {{ 'Забрать VIP' if user.is_vip else 'Выдать VIP' }}
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6">Пользователи не найдены.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+    </main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+/* Устанавливаем базовый отступ для основного контента под шапкой */
+main.container {
+    padding-top: 2rem;
+}
+
+/* Стили для иконок в навигации */
+nav .ti {
+    vertical-align: text-bottom;
+    margin-right: 0.5em;
+    width: 18px;
+    height: 18px;
+}
+
+/* Обертка для выпадающего списка. Она будет точкой отсчета для позиционирования. */
+nav ul li.dropdown {
+    position: relative;
+    padding: 0;
+}
+
+nav ul li.dropdown > summary {
+    padding: var(--nav-element-spacing-vertical) var(--nav-element-spacing-horizontal);
+}
+

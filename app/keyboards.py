@@ -14,6 +14,7 @@ def get_main_menu_kb() -> ReplyKeyboardMarkup:
 def get_admin_dashboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     builder.button(text="🎬 Управление контентом", callback_data="admin_content")
+    builder.button(text="🗂️ Управление жанрами", callback_data="admin_genres") 
     builder.button(text="📢 Управление рекламой", callback_data="admin_ads")
     builder.button(text="📢 Управление каналами", callback_data="admin_channels")
     builder.button(text="👥 Управление пользователями", callback_data="admin_users")
@@ -30,13 +31,21 @@ def back_to_main_admin_kb(menu: str = "admin_dashboard") -> InlineKeyboardMarkup
 
 def content_menu_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
+    # Разделим на фильмы и сериалы
     builder.button(text="➕ Добавить фильм", callback_data="add_movie")
-    builder.button(text="🔍 Найти по ID", callback_data="find_movie")
-    builder.button(text="📋 Показать списком", callback_data="list_movies_0")
+    builder.button(text="➕ Добавить сериал", callback_data="add_series") # НОВАЯ КНОПКА
+    builder.button(text="🔍 Найти фильм по ID", callback_data="find_movie")
+    builder.button(text="📋 Список фильмов", callback_data="list_movies_0")
     builder.button(text="✏️ Редактировать фильм", callback_data="edit_movie")
     builder.button(text="🗑️ Удалить фильм", callback_data="delete_movie")
     builder.button(text="⬅️ Назад", callback_data="admin_dashboard")
-    builder.adjust(2, 1, 2, 1)
+    builder.adjust(2) # Упрощенная верстка
+    return builder.as_markup()
+
+def confirm_action_kb(callback_yes: str, callback_no: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="✅ Да", callback_data=callback_yes)
+    builder.button(text="❌ Нет", callback_data=callback_no)
     return builder.as_markup()
 
 def movie_list_navigation_kb(current_page: int, total_pages: int) -> InlineKeyboardMarkup:
@@ -153,4 +162,47 @@ def settings_menu_kb(sub_check: bool, maint_mode: bool) -> InlineKeyboardMarkup:
     builder.button(text="📈 Изменить частоту рекламы", callback_data="change_ad_freq")
     builder.button(text="⬅️ Назад", callback_data="admin_dashboard")
     builder.adjust(1)
+    return builder.as_markup()
+
+def genre_selection_kb(all_genres: list, selected_ids: list) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for genre in all_genres:
+        text = f"✅ {genre['name']}" if genre['id'] in selected_ids else genre['name']
+        builder.button(text=text, callback_data=f"select_genre_{genre['id']}")
+    
+    # Добавляем кнопку "Готово", если выбран хотя бы один жанр
+    if selected_ids:
+        builder.button(text="✔️ Готово", callback_data="done_selecting_genres")
+    
+    builder.adjust(2)
+    return builder.as_markup()
+
+def genre_management_kb() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="➕ Добавить жанр", callback_data="add_genre")
+    builder.button(text="🗑️ Удалить жанр", callback_data="delete_genre")
+    builder.button(text="⬅️ Назад", callback_data="admin_dashboard")
+    builder.adjust(2, 1)
+    return builder.as_markup()
+
+def seasons_kb(seasons: list, series_id: str) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for season in seasons:
+        builder.button(
+            text=f"Сезон {season['season_number']}", 
+            callback_data=f"view_season_{season['id']}"
+        )
+    builder.adjust(3)
+    return builder.as_markup()
+
+def episodes_kb(episodes: list, season_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for episode in episodes:
+        builder.button(
+            text=f"Серия {episode['episode_number']}",
+            callback_data=f"get_episode_{episode['id']}"
+        )
+    # Можно добавить кнопку "назад"
+    # builder.button(text="⬅️ К сезонам", callback_data=f"view_series_{series_id}")
+    builder.adjust(4)
     return builder.as_markup()

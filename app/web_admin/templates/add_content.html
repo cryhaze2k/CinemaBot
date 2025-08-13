@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добавить контент</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+</head>
+<body>
+    <main class="container">
+        <hgroup>
+            <h1>Добавление нового фильма</h1>
+            <h2>Скопируйте ID из Telegram и вставьте в поля ниже.</h2>
+        </hgroup>
+
+        <form action="/movies/add" method="post">
+            <div class="grid">
+                <label for="id">
+                    ID (Уникальный код)
+                    <input type="text" id="id" name="id" placeholder="Например, 'interstellar2014'" required>
+                </label>
+                <label for="title">
+                    Название
+                    <input type="text" id="title" name="title" placeholder="Интерстеллар" required>
+                </label>
+            </div>
+            
+            <label for="description">
+                Описание
+                <textarea id="description" name="description" rows="5" placeholder="Краткое описание сюжета..."></textarea>
+            </label>
+
+            <hgroup>
+                <h6>Привязка к Telegram</h6>
+                <p>Перешлите пост с фильмом боту @userinfobot для получения ID.</p>
+            </hgroup>
+            
+            <div class="grid">
+                <label for="source_channel_id">
+                    ID Канала-источника
+                    <input type="number" id="source_channel_id" name="source_channel_id" placeholder="-100..." required>
+                </label>
+                <label for="source_message_id">
+                    ID Сообщения
+                    <input type="number" id="source_message_id" name="source_message_id" placeholder="Например, 42" required>
+                </label>
+            </div>
+            
+            <button type="submit">Добавить фильм</button>
+        </form>
+        <a href="/" role="button" class="secondary">Отмена</a>
+    </main>
+</body>
+</html>

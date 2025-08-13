@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавить сериал</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+</head>
+<body>
+    <main class="container">
+        <h1>Добавление нового сериала</h1>
+        <form action="/series/add" method="post">
+            <label for="id">
+                ID (Уникальный код)
+                <input type="text" id="id" name="id" placeholder="Например, 'houseofthedragon'" required>
+            </label>
+
+            <label for="title">
+                Название
+                <input type="text" id="title" name="title" placeholder="Дом Дракона" required>
+            </label>
+            
+            <label for="description">
+                Описание
+                <textarea id="description" name="description" rows="5" placeholder="Краткое описание сюжета..."></textarea>
+            </label>
+            
+            <button type="submit">Добавить сериал</button>
+        </form>
+        <a href="/series" role="button" class="secondary">Отмена</a>
+    </main>
+</body>
+</html>

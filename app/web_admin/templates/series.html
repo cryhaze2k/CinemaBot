@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Управление сериалами</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/icons@latest/icons-iconfont/tabler-icons.min.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <main class="container">
+        <nav>
+            <ul>
+                <li><strong><i class="ti ti-device-tv"></i> Админ-панель Бота</strong></li>
+            </ul>
+            <ul>
+                <li><a href="/" role="button"><i class="ti ti-movie"></i> Фильмы</a></li>
+                <li><a href="/series" role="button" class="active"><i class="ti ti-device-laptop"></i> Сериалы</a></li>
+                <li><a href="/genres" role="button"><i class="ti ti-category-2"></i> Жанры</a></li>
+                <li><a href="/ads" role="button"><i class="ti ti-ad-2"></i> Реклама</a></li>
+                <li><a href="/users" role="button"><i class="ti ti-users"></i> Пользователи</a></li>
+            </ul>
+        </nav>
+
+        <hgroup>
+            <h1><i class="ti ti-settings"></i> Управление сериалами</h1>
+            <h2>Добавление, редактирование и управление сезонами.</h2>
+        </hgroup>
+        
+        <p>
+            <a href="/series/add" role="button"><i class="ti ti-plus"></i>Добавить новый сериал</a>
+        </p>
+
+        <figure>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">ID (Код)</th>
+                        <th scope="col">Название</th>
+                        <th scope="col" style="width: 40%;">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for series_item in series_list %}
+                    <tr>
+                        <td><code>{{ series_item.id }}</code></td>
+                        <td>{{ series_item.title }}</td>
+                        <td>
+                            <div class="grid">
+                                <a href="/series/{{ series_item.id }}/seasons" role="button"><i class="ti ti-folders"></i>Сезоны</a>
+                                <a href="/series/edit/{{ series_item.id }}" role="button" class="secondary"><i class="ti ti-pencil"></i>Изменить</a>
+                                <a href="/series/delete/{{ series_item.id }}" role="button" class="contrast" onclick="return confirm('Вы уверены? Это удалит сериал и все его сезоны/серии!');">
+                                    <i class="ti ti-trash"></i>Удалить
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3">В базе данных пока нет сериалов.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+    </main>
+</body>
+</html>

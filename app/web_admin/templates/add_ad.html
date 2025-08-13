@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Создать рекламный пост{% endblock %}
+{% block content %}
+    <h1><i class="ti ti-plus"></i> Создание рекламного поста</h1>
+    <form method="post">
+        <label for="ad_text">
+            Текст поста (поддерживает HTML-теги)
+            <textarea id="ad_text" name="ad_text" rows="7" required></textarea>
+        </label>
+        <div class="grid">
+            <label for="start_date">
+                Дата начала показа
+                <input type="date" id="start_date" name="start_date" required>
+            </label>
+            <label for="end_date">
+                Дата окончания показа
+                <input type="date" id="end_date" name="end_date" required>
+            </label>
+        </div>
+        <button type="submit">Создать пост</button>
+    </form>
+{% endblock %}
